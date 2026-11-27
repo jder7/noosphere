@@ -7,10 +7,11 @@ const startingIndex=Math.max(0,LIBRARY.findIndex(book=>book.id===STARTING_BOOK))
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n2=i=>String(i+1).padStart(2,'0');
-const state={scene:'archive',focus:startingIndex,book:startingIndex,lastWheel:0,touchY:null};
+const state={scene:'archive',focus:startingIndex,book:startingIndex,wheelAccum:0,wheelConsumed:false,wheelQuietTimer:0,touchY:null};
 const motifs=window.NOOSPHERE_GLYPHS;
-function emblem(name){return `<svg viewBox="0 0 140 140" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width=".85" aria-hidden="true"><circle cx="70" cy="70" r="60" stroke-opacity=".39"/>${motifs[name]||motifs.vesica}${['cross','seed-of-life','borromean'].includes(name)?'':'<circle cx="70" cy="70" r="2.5" fill="currentColor"/>'}</svg>`}
-function crystalBook(b,readable=false){const faceTag=readable?'a':'div';return `<div class="crystal-book" style="--aura:${b.glow}"><div class="crystal-book-shell"><div class="book-top"></div><div class="spine"></div><div class="pages-edge"></div><${faceTag} class="face"${readable?` href="${esc(b.url)}" aria-label="Read ${esc(b.title)}"`:''}><span class="face-prism"></span><span class="face-top">${esc(b.author?.trim()||'Book of Wisdom')}</span><div class="face-art">${emblem(b.glyph)}</div><span class="face-rule"></span><span class="face-title">${esc(b.title)}</span><span class="face-native" lang="${b.lang}" dir="${b.dir}">${esc(b.original)}</span><span class="face-bottom">${esc(b.tradition)}</span></${faceTag}></div></div>`}
+function emblem(name){return `<svg viewBox="0 0 140 140" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width=".85" aria-hidden="true"><circle cx="70" cy="70" r="60" stroke-opacity=".39"/>${motifs[name]||motifs.vesica}${['cross','seed-of-life','borromean','dharmachakra'].includes(name)?'':'<circle cx="70" cy="70" r="2.5" fill="currentColor"/>'}</svg>`}
+function originalTitle(b,className,tag='div'){return b.original&&b.original!==b.title?`<${tag} class="${className}" lang="${b.lang}" dir="${b.dir}">${esc(b.original)}</${tag}>`:'';}
+function crystalBook(b,readable=false){const faceTag=readable?'a':'div';return `<div class="crystal-book" style="--aura:${b.glow}"><div class="crystal-book-shell"><div class="book-top"></div><div class="spine"></div><div class="pages-edge"></div><${faceTag} class="face"${readable?` href="${esc(b.url)}" aria-label="Read ${esc(b.title)}"`:''}><span class="face-prism"></span><span class="face-top">${esc(b.author?.trim()||'Book of Wisdom')}</span><div class="face-art">${emblem(b.glyph)}</div><span class="face-rule"></span><span class="face-title">${esc(b.title)}</span>${originalTitle(b,'face-native','span')}<span class="face-bottom">${esc(b.tradition)}</span></${faceTag}></div></div>`}
 function canopy(){
  const svg=$('#neuralCanopy');let paths=[],dots=[];
  // Neural tree: topological family of connected circles with a bilateral structure.
@@ -41,7 +42,13 @@ function initialiseArchive(){
   const overBook=$$('.archive-volume').some(book=>{const r=book.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
   if(!overBook)return;
   e.preventDefault();
-  const now=Date.now();if(now-state.lastWheel<420)return;state.lastWheel=now;setFocus(state.focus+(e.deltaY>0?1:-1));
+  const delta=e.deltaMode===WheelEvent.DOM_DELTA_LINE?e.deltaY*16:e.deltaMode===WheelEvent.DOM_DELTA_PAGE?e.deltaY*innerHeight:e.deltaY;
+  if(!state.wheelConsumed){
+   state.wheelAccum+=delta;
+   if(Math.abs(state.wheelAccum)>=38){state.wheelConsumed=true;setFocus(state.focus+(state.wheelAccum>0?1:-1));}
+  }
+  clearTimeout(state.wheelQuietTimer);
+  state.wheelQuietTimer=setTimeout(()=>{state.wheelAccum=0;state.wheelConsumed=false;},280);
  },{passive:false,capture:true});
  $('#archive').addEventListener('touchstart',e=>{state.touchY=e.target.closest('.archive-volume')?e.touches[0].clientY:null},{passive:true});
  $('#archive').addEventListener('touchend',e=>{if(state.scene!=='archive'||state.touchY===null)return;const d=state.touchY-e.changedTouches[0].clientY;if(Math.abs(d)>40)setFocus(state.focus+(d>0?1:-1));state.touchY=null},{passive:true});
@@ -64,7 +71,7 @@ function setFocus(i){
  $$('#archiveSequence button').forEach((el,j)=>el.classList.toggle('is-current',j===state.focus));
  $('#archiveIndex').innerHTML=`${n2(state.focus)} <i>/ ${String(LIBRARY.length).padStart(2,'0')}</i>`;
  $('#activeBook').style.setProperty('--aura',b.glow);
- $('#activeBook').innerHTML=`<div class="signal-label">✧ &nbsp; TRANSMISSION ${n2(state.focus)} / ${String(LIBRARY.length).padStart(2,'0')}</div><div class="active-original" lang="${b.lang}" dir="${b.dir}">${esc(b.original)}</div><h2 class="active-name">${esc(b.title)}</h2><div class="active-culture">${esc(b.tradition)} &nbsp; · &nbsp; ${esc(b.source)}</div><p class="active-abstract">${esc(b.summary)}</p><button id="enterVolume" class="active-activate">ENTER THIS VOLUME <span class="arrow">↗</span></button>`;
+ $('#activeBook').innerHTML=`<div class="signal-label">✧ &nbsp; TRANSMISSION ${n2(state.focus)} / ${String(LIBRARY.length).padStart(2,'0')}</div>${originalTitle(b,'active-original')}<h2 class="active-name">${esc(b.title)}</h2><div class="active-culture">${esc(b.tradition)}${b.source?` &nbsp; · &nbsp; ${esc(b.source)}`:''}</div><p class="active-abstract">${esc(b.summary)}</p><button id="enterVolume" class="active-activate">ENTER THIS VOLUME <span class="arrow">↗</span></button>`;
  $('#enterVolume').addEventListener('click',()=>showDetail(state.focus));
 }
 function showScene(id){state.scene=id;document.body.dataset.scene=id;$$('.scene').forEach(el=>{const isCurrent=el.id===id;el.hidden=!isCurrent;el.classList.toggle('current',isCurrent)});}
@@ -72,7 +79,7 @@ function exportLinks(b){return `<section class="edition-downloads" aria-label="D
 function showDetail(i){state.book=i;const b=LIBRARY[i];$('#details').style.setProperty('--aura',b.glow);$('#detailCrown').innerHTML=emblem(b.glyph);$('#detailVolume').innerHTML=crystalBook(b,true);$('#detailCaption').textContent=b.tagline||'A world of wisdom';
  const languages=b.editions.filter(ed=>!ed.variant).map(ed=>`<a href="${esc(ed.url)}" lang="en">${esc(LANGUAGE_NAMES[ed.language]||ed.language)}</a>`).join('');
  const special=b.editions.filter(ed=>ed.variant).map(ed=>`<a href="${esc(ed.url)}">${esc(ed.label)} · ${esc(ed.language.toUpperCase())}</a>`).join('');
- $('#detailText').innerHTML=`<div class="detail-eyebrow">PRESERVED FORM / VOLUME ${n2(i)}</div><h1>${esc(b.title)}</h1><div class="detail-native" lang="${b.lang}" dir="${b.dir}">${esc(b.original)}</div><p class="detail-description">${esc(b.summary)}</p><div class="detail-facts"><span>${esc(b.author)}</span><span>${esc(b.tradition)}</span></div><a href="${esc(b.url)}" class="detail-open">READ BOOK</a>${exportLinks(b)}<div class="edition-links"><h2>Translations</h2>${languages}</div>${special?`<div class="edition-links"><h2>Special editions</h2>${special}</div>`:''}<div class="detail-toc-label">CONTENTS</div><div class="detail-toc">${b.chapters.map(ch=>`<a class="chapter-cell" href="${esc(b.url)}#${esc(ch.id)}"><span class="chapter-title">${esc(ch.title)}</span></a>`).join('')}</div>`;
+ $('#detailText').innerHTML=`<div class="detail-eyebrow">PRESERVED FORM / VOLUME ${n2(i)}</div><h1>${esc(b.title)}</h1>${originalTitle(b,'detail-native')}<p class="detail-description">${esc(b.summary)}</p><div class="detail-facts"><span>${esc(b.author)}</span><span>${esc(b.tradition)}</span></div><a href="${esc(b.url)}" class="detail-open">READ BOOK</a>${exportLinks(b)}<div class="edition-links"><h2>Translations</h2>${languages}</div>${special?`<div class="edition-links"><h2>Special editions</h2>${special}</div>`:''}<div class="detail-toc-label">CONTENTS</div><div class="detail-toc">${b.chapters.map(ch=>`<a class="chapter-cell" href="${esc(b.url)}#${esc(ch.id)}"><span class="chapter-title">${esc(ch.title)}</span></a>`).join('')}</div>`;
  showScene('details');const hash='#book/'+b.id;if(location.hash!==hash)location.hash=hash;}
 function backArchive(){showScene('archive');setFocus(state.book);if(location.hash)location.hash='';}
 function restoreRoute(){const id=decodeURIComponent(location.hash.slice(1)).replace(/^book\//,'');const i=LIBRARY.findIndex(b=>b.id===id);if(i>=0){setFocus(i);showDetail(i)}else{showScene('archive')}}

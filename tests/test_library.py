@@ -65,7 +65,7 @@ class LibraryTests(unittest.TestCase):
                     self.assertIn(unquote(url.fragment), self.pages[target].ids, f'{path}: broken {ref}')
 
     def test_section_ids_match_translations_and_special_edition(self):
-        for slug, languages in [('tao-te-ching', ['en','ro','zh']), ('esoteric-christianity', ['en','ro']), ('knowledge-of-reality', ['en','ro']), ('philosophers-stone', ['en','ro'])]:
+        for slug, languages in [('tao-te-ching', ['en','ro','zh']), ('esoteric-christianity', ['en','ro']), ('knowledge-of-reality', ['en','ro']), ('philosophers-stone', ['en','ro']), ('esoteric-buddhism', ['en','ro'])]:
             sets = [{id for id in self.pages[ROOT / f'books/{lang}/{slug}.html'].ids if id.startswith('section')} for lang in languages]
             for ids in sets[1:]:
                 self.assertEqual(sets[0], ids, slug)

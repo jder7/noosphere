@@ -2728,5 +2728,109 @@
       "pdf": "content/philosophers-stone/book-en.pdf",
       "docx": "content/philosophers-stone/book-en.docx"
     }
+  },
+  {
+    "id": "esoteric-buddhism",
+    "title": "Esoteric Buddhism",
+    "author": "A. P. Sinnett",
+    "original": "Esoteric Buddhism",
+    "lang": "en",
+    "tradition": "THEOSOPHY",
+    "glow": "#ff46bf",
+    "glyph": "dharmachakra",
+    "summary": "A. P. Sinnett presents a Theosophical account of human and planetary evolution, karma, rebirth, and nirvana.",
+    "dir": "ltr",
+    "editions": [
+      {
+        "language": "en",
+        "variant": null,
+        "label": "Standard edition",
+        "url": "books/en/esoteric-buddhism.html",
+        "downloads": {
+          "md": "content/esoteric-buddhism/book-en.md",
+          "pdf": "content/esoteric-buddhism/book-en.pdf",
+          "docx": "content/esoteric-buddhism/book-en.docx"
+        }
+      },
+      {
+        "language": "ro",
+        "variant": null,
+        "label": "Standard edition",
+        "url": "books/ro/esoteric-buddhism.html",
+        "downloads": {
+          "md": "content/esoteric-buddhism/book-ro.md",
+          "pdf": "content/esoteric-buddhism/book-ro.pdf",
+          "docx": "content/esoteric-buddhism/book-ro.docx"
+        }
+      }
+    ],
+    "chapters": [
+      {
+        "id": "section1",
+        "title": "CHAPTER I — ESOTERIC TEACHERS.",
+        "level": 2
+      },
+      {
+        "id": "section2",
+        "title": "CHAPTER II — THE CONSTITUTION OF MAN.",
+        "level": 2
+      },
+      {
+        "id": "section3",
+        "title": "CHAPTER III — THE PLANETARY CHAIN.",
+        "level": 2
+      },
+      {
+        "id": "section4",
+        "title": "CHAPTER IV — THE WORLD PERIODS.",
+        "level": 2
+      },
+      {
+        "id": "section5",
+        "title": "CHAPTER V — DEVACHAN.",
+        "level": 2
+      },
+      {
+        "id": "section6",
+        "title": "CHAPTER VI — KAMA LOCA.",
+        "level": 2
+      },
+      {
+        "id": "section7",
+        "title": "CHAPTER VII — THE HUMAN TIDE-WAVE.",
+        "level": 2
+      },
+      {
+        "id": "section8",
+        "title": "CHAPTER VIII — THE PROGRESS OF HUMANITY.",
+        "level": 2
+      },
+      {
+        "id": "section9",
+        "title": "CHAPTER IX — BUDDHA.",
+        "level": 2
+      },
+      {
+        "id": "section10",
+        "title": "CHAPTER X — NIRVANA.",
+        "level": 2
+      },
+      {
+        "id": "section11",
+        "title": "CHAPTER XI — THE UNIVERSE.",
+        "level": 2
+      },
+      {
+        "id": "section12",
+        "title": "CHAPTER XII — THE DOCTRINE REVIEWED.",
+        "level": 2
+      }
+    ],
+    "url": "books/en/esoteric-buddhism.html",
+    "downloads": {
+      "md": "content/esoteric-buddhism/book-en.md",
+      "pdf": "content/esoteric-buddhism/book-en.pdf",
+      "docx": "content/esoteric-buddhism/book-en.docx"
+    }
   }
 ]

@@ -1,4 +1,4 @@
-# Noösphere — The Living Scriptorium
+# Noösphere — The Living Scriptorium Field - Noos
 
 A static, multilingual book library with an immersive archive and a focused reading experience.
 

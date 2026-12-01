@@ -4,6 +4,25 @@ const flow=document.querySelector('#pageFlow');
 const toggle=document.querySelector('#tocToggle');
 const links=Array.from(document.querySelectorAll('.toc-jump'));
 const headings=links.map(a=>document.getElementById(decodeURIComponent(a.hash.slice(1))));
+const header=document.querySelector('#readingHeader');
+const hideHeader=document.querySelector('#hideHeader');
+const showHeader=document.querySelector('#showHeader');
+const footer=document.querySelector('#readingFooter');
+const controlsStorageKey='noosphere-reader-controls:'+document.body.dataset.bookId;
+function setReaderControls(open,{save=false,focus=false}={}){
+ header.hidden=!open;
+ footer.hidden=!open;
+ document.body.classList.toggle('reader-controls-hidden',!open);
+ showHeader.hidden=open;
+ showHeader.setAttribute('aria-expanded',String(open));
+ if(save){try{localStorage.setItem(controlsStorageKey,open?'shown':'hidden');}catch{}}
+ if(focus)(open?hideHeader:showHeader).focus();
+}
+let controlsOpen=true;
+try{controlsOpen=localStorage.getItem(controlsStorageKey)!=='hidden';}catch{}
+setReaderControls(controlsOpen);
+hideHeader.addEventListener('click',()=>setReaderControls(false,{save:true,focus:true}));
+showHeader.addEventListener('click',()=>setReaderControls(true,{save:true,focus:true}));
 let scale=1;
 function setToc(open){layout.classList.toggle('toc-closed',!open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Collapse table of contents':'Expand table of contents');toggle.textContent=open?'‹':'☰';document.querySelector('#toc').inert=!open;}
 setToc(innerWidth>720);

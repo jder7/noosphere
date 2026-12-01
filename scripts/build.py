@@ -138,7 +138,7 @@ def seo_head(title, description, url, data, alternatives=()):
     for key, value in {'og:type': 'website', 'og:site_name': 'Noösphere', 'og:title': title,
                        'og:description': description, 'og:url': url, 'og:image': image,
                        'og:image:width': '1200', 'og:image:height': '630',
-                       'og:image:alt': 'Noösphere — The Living Scriptorium'}.items():
+                       'og:image:alt': 'Noösphere — The Living Scriptorium Field - Noos'}.items():
         tags.append(f'<meta property="{key}" content="{e(value)}">')
     tags.append('<meta name="twitter:card" content="summary_large_image">')
     payload = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c')
@@ -245,7 +245,7 @@ def build(import_from=None):
         rows.append(f'<li class="tunnel-card" style="--aura:{e(book["glow"])}"><div class="tunnel-depth" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="tunnel-content"><h3><a href="{e(book["url"])}">{e(book["title"])}</a></h3><p class="collection-author">{e(book["author"])}</p><p>{e(book["summary"])}</p><nav aria-label="{e(book["title"])} editions">{links}</nav></div></li>')
     index = ROOT / 'index.html'
     text = replace_generated(index.read_text(), 'COLLECTION', '\n'.join(rows))
-    title = 'Noösphere — The Living Scriptorium'
+    title = 'Noösphere — The Living Scriptorium Field - Noos'
     description = 'Explore works on ancient wisdom, consciousness, and reality in the multilingual Noösphere library.'
     text = replace_generated(text, 'SEO', seo_head(title, description, base, {'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'Noösphere', 'url': base}))
     index.write_text(text)

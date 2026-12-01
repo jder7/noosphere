@@ -51,3 +51,11 @@
 .book-reader .reader-back img{display:block;width:32px;height:32px;flex:none}
 .book-reader .reader-back .reader-brand{display:inline;font:500 23px/1 'Cormorant Garamond',serif;color:#e1fcf2;letter-spacing:.04em}
 @media(max-width:720px){.book-reader .reader-back img{width:28px;height:28px}.book-reader .reader-back .reader-brand{font-size:21px}.book-reader .reader-book-title{max-width:50vw}.book-reader .reader-layout:not(.toc-closed) .page-flow{visibility:hidden}}
+
+/* The reader menu gives the text the space occupied by the header. */
+.book-reader .reading-header[hidden],
+.book-reader .reading-footer[hidden],
+.book-reader .reader-header-show[hidden]{display:none}
+.book-reader.reader-controls-hidden .reader-layout{top:0;bottom:0}
+.book-reader .reader-header-show{position:absolute;z-index:15;top:10px;right:12px;width:40px;height:40px;border:1px solid color-mix(in srgb,var(--aura) 55%,transparent);background:#0b232bd9;color:#e0f5eb;font-size:19px;backdrop-filter:blur(3px)}
+.book-reader .reading-controls #hideHeader{font-size:23px;line-height:1}

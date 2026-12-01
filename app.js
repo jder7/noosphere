@@ -2,12 +2,14 @@
 /* The catalog is generated from library.json and repository-owned editions. */
 const LIBRARY=window.NOOSPHERE_CATALOG;
 const STARTING_BOOK='knowledge-of-reality';
+const AUTO_BROWSE_ENABLED = true;
+const AUTO_BROWSE_DELAY_MS = 15_000;
 const LANGUAGE_NAMES={en:'English',ro:'Romanian',zh:'Chinese'};
 const startingIndex=Math.max(0,LIBRARY.findIndex(book=>book.id===STARTING_BOOK));
 const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n2=i=>String(i+1).padStart(2,'0');
-const state={scene:'archive',focus:startingIndex,book:startingIndex,wheelAccum:0,wheelConsumed:false,wheelQuietTimer:0,touchY:null};
+const state={scene:'archive',focus:startingIndex,book:startingIndex};
 const motifs=window.NOOSPHERE_GLYPHS;
 function emblem(name){return `<svg viewBox="0 0 140 140" preserveAspectRatio="xMidYMid meet" fill="none" stroke="currentColor" stroke-width=".85" aria-hidden="true"><circle cx="70" cy="70" r="60" stroke-opacity=".39"/>${motifs[name]||motifs.vesica}${['cross','seed-of-life','borromean','dharmachakra'].includes(name)?'':'<circle cx="70" cy="70" r="2.5" fill="currentColor"/>'}</svg>`}
 function originalTitle(b,className,tag='div'){return b.original&&b.original!==b.title?`<${tag} class="${className}" lang="${b.lang}" dir="${b.dir}">${esc(b.original)}</${tag}>`:'';}
@@ -32,62 +34,312 @@ function canopy(){
  paths.push('<path d="M500 37L644 287H356Z M500 373L356 123H644Z" stroke="#d3cbf4" stroke-opacity=".38" stroke-width=".8" fill="none"/>');
  svg.innerHTML=`<defs><radialGradient id="ncore"><stop stop-color="#bcffe1" stop-opacity=".4"/><stop offset="1" stop-color="#90e3d2" stop-opacity="0"/></radialGradient></defs><circle cx="500" cy="205" r="160" fill="url(#ncore)"/>${paths.join('')}${dots.join('')}<circle cx="500" cy="205" r="6" fill="#f7fff1"/><circle cx="500" cy="205" r="20" fill="none" stroke="#a2f6e9" stroke-width=".8"/>`;
 }
-function initialiseArchive(){
- $('#floatingArchive').innerHTML=LIBRARY.map((b,i)=>`<div class="archive-volume" style="--aura:${b.glow}" data-index="${i}" role="button" tabindex="0" aria-label="Select ${esc(b.title)}">${crystalBook(b)}</div>`).join('');
- $('#archiveSequence').innerHTML=LIBRARY.map((b,i)=>`<button style="--aura:${b.glow}" data-index="${i}" title="${esc(b.title)}" aria-label="Focus ${esc(b.title)}">${emblem(b.glyph)}</button>`).join('');
- $$('.archive-volume').forEach(el=>{const activate=()=>{const i=Number(el.dataset.index);if(state.focus===i)showDetail(i);else setFocus(i)};el.addEventListener('click',activate);el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();activate()}})});
- $$('#archiveSequence button').forEach(el=>el.addEventListener('click',()=>setFocus(Number(el.dataset.index))));
- document.addEventListener('wheel',e=>{
-  if(state.scene!=='archive'||Math.abs(e.deltaY)<5)return;
-  const overBook=$$('.archive-volume').some(book=>{const r=book.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});
-  if(!overBook)return;
-  e.preventDefault();
-  const delta=e.deltaMode===WheelEvent.DOM_DELTA_LINE?e.deltaY*16:e.deltaMode===WheelEvent.DOM_DELTA_PAGE?e.deltaY*innerHeight:e.deltaY;
-  if(!state.wheelConsumed){
-   state.wheelAccum+=delta;
-   if(Math.abs(state.wheelAccum)>=38){state.wheelConsumed=true;setFocus(state.focus+(state.wheelAccum>0?1:-1));}
-  }
-  clearTimeout(state.wheelQuietTimer);
-  state.wheelQuietTimer=setTimeout(()=>{state.wheelAccum=0;state.wheelConsumed=false;},280);
- },{passive:false,capture:true});
- $('#archive').addEventListener('touchstart',e=>{state.touchY=e.target.closest('.archive-volume')?e.touches[0].clientY:null},{passive:true});
- $('#archive').addEventListener('touchend',e=>{if(state.scene!=='archive'||state.touchY===null)return;const d=state.touchY-e.changedTouches[0].clientY;if(Math.abs(d)>40)setFocus(state.focus+(d>0?1:-1));state.touchY=null},{passive:true});
- setFocus(startingIndex);
+const shelf = $('#bookShelf');
+const shelfTrack = $('#floatingArchive');
+const shelfArtwork = $('#shelfArtwork');
+const shelfStops = $('#shelfStops');
+const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const bookCount = LIBRARY.length;
+let covers = [], stops = [], glyphButtons = [];
+let requestedStop = null, scrollFrame = 0, settleTimer = 0;
+let autoBrowse = AUTO_BROWSE_ENABLED && !motionPreference.matches && bookCount > 1;
+let autoTimer = 0;
+let shelfHovered = false, shelfVisible = false;
+
+function shelfPosition(index) {
+ return stops[index].offsetLeft;
 }
-function setFocus(i){
- state.focus=(i+LIBRARY.length)%LIBRARY.length;
- const b=LIBRARY[state.focus];const mobile=innerWidth<=720;
- $$('.archive-volume').forEach((el,j)=>{
-  let diff=j-state.focus;const count=LIBRARY.length;if(diff>count/2)diff-=count;if(diff< -count/2)diff+=count;
-  const a=Math.abs(diff),sign=Math.sign(diff);const x=a===0?(mobile?0:-60):sign*(mobile?140+(a-1)*82:235+(a-1)*125);
-  const y=a===0?0:(mobile?(-18-a*19):(a%2?-46:65)-a*9);
-  const scale=a===0?(mobile?1.05:1.19):Math.max(.25,(mobile?.52:.76)-a*(mobile?.10:.14));
-  el.style.setProperty('--offset-x',`${x}px`);el.style.setProperty('--offset-y',`${y}px`);
-  el.style.setProperty('--depth',`${a===0?160:-a*92}px`);el.style.setProperty('--rotate-y',`${a===0?-13:(sign>0?-29:34)}deg`);el.style.setProperty('--rotate-z',`${a===0?-2:sign*8}deg`);
-  el.style.setProperty('--scale',scale);el.style.setProperty('--opacity',a===0?1:a===1?.64:a===2?.33:.13);
-  el.style.setProperty('--brightness',a===0?1:.73);el.style.setProperty('--level',5-a);
-  el.classList.toggle('is-selected',a===0);el.setAttribute('aria-hidden',a>2?'true':'false');el.tabIndex=a>2?-1:0;
+
+function bookAtStop(index) {
+ return (startingIndex + index) % bookCount;
+}
+
+function middleStop(bookIndex) {
+ if (bookCount === 1) return 0;
+ return bookCount + (bookIndex - startingIndex + bookCount) % bookCount;
+}
+
+function shelfProgress() {
+ const lastStop = stops.length - 1;
+ if (!lastStop) return 0;
+ const step = shelfPosition(lastStop) / lastStop;
+ return Math.max(0, Math.min(lastStop, shelfTrack.scrollLeft / step));
+}
+
+function coverPose(index, focusedIndex, mobile) {
+ const count = LIBRARY.length;
+ let offset = index - focusedIndex;
+ // Preserve how the original composition places the neighboring covers.
+ if (offset > count / 2) offset -= count;
+ if (offset < -count / 2) offset += count;
+ const distance = Math.abs(offset);
+ const side = Math.sign(offset);
+ if (distance === 0) {
+  return {x:mobile ? 0 : -60, y:0, depth:160, yaw:-13, roll:-2,
+          scale:mobile ? 1.05 : 1.19, opacity:1, brightness:1, artScale:.9, distance};
+ }
+ return {
+  x: side * (mobile ? 140 + (distance - 1) * 82 : 235 + (distance - 1) * 125),
+  y: mobile ? -18 - distance * 19 : (distance % 2 ? -46 : 65) - distance * 9,
+  depth: -distance * 92,
+  yaw: side > 0 ? -29 : 34,
+  roll: side * 8,
+  scale: Math.max(.25, mobile ? .52 - distance * .10 : .76 - distance * .14),
+  opacity: distance === 1 ? .64 : distance === 2 ? .33 : .13,
+  brightness: .73,
+  artScale: .72,
+  distance,
+ };
+}
+
+function renderShelfDepth() {
+ if (!shelfTrack.clientWidth || !covers.length) return;
+ const progress = shelfProgress();
+ const position = motionPreference.matches ? Math.round(progress) : progress;
+ const before = Math.floor(position);
+ const after = Math.min(before + 1, stops.length - 1);
+ const fraction = position - before;
+ const mobile = innerWidth <= 720;
+ covers.forEach((cover, index) => {
+  const start = coverPose(index, bookAtStop(before), mobile);
+  const end = coverPose(index, bookAtStop(after), mobile);
+  const value = key => start[key] + (end[key] - start[key]) * fraction;
+  cover.style.setProperty('--offset-x', `${value('x')}px`);
+  cover.style.setProperty('--offset-y', `${value('y')}px`);
+  cover.style.setProperty('--depth', `${value('depth')}px`);
+  cover.style.setProperty('--rotate-y', `${value('yaw')}deg`);
+  cover.style.setProperty('--rotate-z', `${value('roll')}deg`);
+  cover.style.setProperty('--scale', value('scale'));
+  cover.style.setProperty('--opacity', value('opacity'));
+  cover.style.setProperty('--brightness', value('brightness'));
+  cover.style.setProperty('--cover-art-scale', value('artScale'));
+  const distance = Math.round(value('distance'));
+  cover.style.setProperty('--level', distance === 0 ? 10 : 5 - distance);
  });
- $$('#archiveSequence button').forEach((el,j)=>el.classList.toggle('is-current',j===state.focus));
- $('#archiveIndex').innerHTML=`${n2(state.focus)} <i>/ ${String(LIBRARY.length).padStart(2,'0')}</i>`;
- $('#activeBook').style.setProperty('--aura',b.glow);
- $('#activeBook').innerHTML=`<div class="signal-label">✧ &nbsp; TRANSMISSION ${n2(state.focus)} / ${String(LIBRARY.length).padStart(2,'0')}</div>${originalTitle(b,'active-original')}<h2 class="active-name">${esc(b.title)}</h2><div class="active-culture">${esc(b.tradition)}${b.source?` &nbsp; · &nbsp; ${esc(b.source)}`:''}</div><p class="active-abstract">${esc(b.summary)}</p><button id="enterVolume" class="active-activate">ENTER THIS VOLUME <span class="arrow">↗</span></button>`;
- $('#enterVolume').addEventListener('click',()=>showDetail(state.focus));
 }
-function showScene(id){state.scene=id;document.body.dataset.scene=id;$$('.scene').forEach(el=>{const isCurrent=el.id===id;el.hidden=!isCurrent;el.classList.toggle('current',isCurrent)});}
+
+function updateShelfSelection(index) {
+ const focusedCover = document.activeElement?.closest('.archive-volume');
+ state.focus = index;
+ covers.forEach((cover, i) => {
+  const selected = i === index;
+  const title = LIBRARY[i].title;
+  cover.classList.toggle('is-selected', selected);
+  cover.tabIndex = selected ? 0 : -1;
+  cover.setAttribute('aria-label', selected ? `Open ${title}` : `Center ${title}`);
+  glyphButtons[i].classList.toggle('is-current', selected);
+  glyphButtons[i].setAttribute('aria-pressed', String(selected));
+ });
+ const book = LIBRARY[index];
+ const position = n2(index);
+ const count = String(LIBRARY.length).padStart(2, '0');
+ $('#archiveIndex').innerHTML = `${position} <i>/ ${count}</i>`;
+ $('#activeBook').style.setProperty('--aura', book.glow);
+ $('#activeSignal').textContent = `✧ \u00a0 TRANSMISSION ${position} / ${count}`;
+ $('#activeOriginal').innerHTML = originalTitle(book, 'active-original');
+ $('#activeTitle').textContent = book.title;
+ $('#activeCulture').textContent = book.source ? `${book.tradition} \u00a0 · \u00a0 ${book.source}` : book.tradition;
+ $('#activeSummary').textContent = book.summary || '';
+ if (focusedCover && focusedCover !== covers[index]) covers[index].focus({preventScroll:true});
+}
+
+function settleShelf() {
+ clearTimeout(settleTimer);
+ if (state.scene !== 'archive') return;
+ const left = shelfTrack.scrollLeft;
+ const stop = stops.findIndex((_, i) => Math.abs(shelfPosition(i) - left) <= 2);
+ if (stop === -1) return;
+ const index = bookAtStop(stop);
+ const middle = middleStop(index);
+ // Buffer stops show the same artwork, so returning to the middle is invisible.
+ if (stop !== middle) shelfTrack.scrollTo({left:shelfPosition(middle), behavior:'instant'});
+ requestedStop = null;
+ renderShelfDepth();
+ if (state.focus !== index) updateShelfSelection(index);
+ scheduleAutoBrowse();
+}
+
+function scrollToShelfStop(stop, smooth) {
+ if (state.scene !== 'archive' || !shelfTrack.clientWidth) return;
+ requestedStop = Math.max(0, Math.min(stops.length - 1, stop));
+ const left = shelfPosition(requestedStop);
+ const alreadyCentered = Math.abs(shelfTrack.scrollLeft - left) <= 2;
+ const animate = smooth && !motionPreference.matches && !alreadyCentered;
+ clearTimeout(autoTimer);
+ shelfTrack.scrollTo({left, behavior: animate ? 'smooth' : 'auto'});
+ if (!animate) settleShelf();
+}
+
+function selectShelfBook(index, smooth = true) {
+ const middle = middleStop(index);
+ if (!smooth || bookCount === 1) {
+  scrollToShelfStop(middle, false);
+  return;
+ }
+ const current = shelfProgress();
+ const nearest = [middle - bookCount, middle, middle + bookCount]
+  .reduce((best, candidate) => Math.abs(current - candidate) < Math.abs(current - best) ? candidate : best);
+ scrollToShelfStop(nearest, true);
+}
+
+function stepShelf(direction) {
+ if (bookCount > 1) scrollToShelfStop((requestedStop ?? Math.round(shelfProgress())) + direction, true);
+}
+
+function scheduleAutoBrowse() {
+ clearTimeout(autoTimer);
+ const focus = document.activeElement;
+ const keyboardOnShelf = shelf.contains(focus) && focus.matches(':focus-visible');
+ const paused = shelfHovered || keyboardOnShelf || !shelfVisible || document.hidden || state.scene !== 'archive';
+ if (!autoBrowse || paused || requestedStop !== null) return;
+ autoTimer = setTimeout(() => stepShelf(1), AUTO_BROWSE_DELAY_MS);
+}
+
+function stopAutoBrowse() {
+ if (!autoBrowse) return;
+ autoBrowse = false;
+ clearTimeout(autoTimer);
+ $('#activeTitle').setAttribute('aria-live', 'polite');
+}
+
+function browseShelfTo(index) {
+ if (index < 0 || index >= covers.length) return;
+ stopAutoBrowse();
+ selectShelfBook(index);
+}
+
+function initialiseArchive() {
+ const stopCount = bookCount > 1 ? bookCount * 3 : 1;
+ shelfTrack.style.setProperty('--shelf-intervals', stopCount - 1);
+ shelfStops.innerHTML = '<div class="shelf-stop"></div>'.repeat(stopCount);
+ shelfArtwork.innerHTML = LIBRARY.map(book => `<div class="archive-volume" style="--aura:${book.glow}" role="button" tabindex="-1">${crystalBook(book)}</div>`).join('');
+ $('#archiveSequence').innerHTML = LIBRARY.map(book => `<button type="button" style="--aura:${book.glow}" title="${esc(book.title)}" aria-label="Center ${esc(book.title)}">${emblem(book.glyph)}</button>`).join('');
+ covers = [...shelfArtwork.children];
+ stops = [...shelfStops.children];
+ glyphButtons = [...$('#archiveSequence').children];
+ covers.forEach((cover, index) => {
+  const activate = () => {
+   if (state.focus === index && Math.abs(shelfTrack.scrollLeft - shelfPosition(middleStop(index))) <= 2) {
+    showDetail(index);
+   } else {
+    browseShelfTo(index);
+   }
+  };
+  cover.addEventListener('click', activate);
+  cover.addEventListener('keydown', event => {
+   if (event.key !== 'Enter' && event.key !== ' ') return;
+   event.preventDefault();
+   if (!event.repeat) activate();
+  });
+  glyphButtons[index].addEventListener('click', () => browseShelfTo(index));
+ });
+
+ shelfTrack.addEventListener('scroll', () => {
+  if (state.scene !== 'archive') return;
+  if (autoBrowse && requestedStop === null && Math.abs(shelfPosition(middleStop(state.focus)) - shelfTrack.scrollLeft) > 2) {
+   stopAutoBrowse();
+  }
+  if (!scrollFrame) scrollFrame = requestAnimationFrame(() => {
+   scrollFrame = 0;
+   renderShelfDepth();
+  });
+  clearTimeout(settleTimer);
+  settleTimer = setTimeout(settleShelf, 160);
+ }, {passive:true});
+ shelfTrack.addEventListener('scrollend', settleShelf);
+ shelfTrack.addEventListener('wheel', event => {
+  if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) stopAutoBrowse();
+ }, {passive:true});
+ shelfTrack.addEventListener('touchstart', () => {
+  // Native input can interrupt a programmatic scroll.
+  requestedStop = null;
+ }, {passive:true});
+
+ shelf.addEventListener('keydown', event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+  event.preventDefault();
+  stopAutoBrowse();
+  stepShelf(event.key === 'ArrowRight' ? 1 : -1);
+ });
+ $('#enterVolume').addEventListener('click', () => showDetail(state.focus));
+ function updateShelfHover(event) {
+  if (event.pointerType === 'touch') return;
+  const target = event.type === 'pointerover' ? event.target : event.relatedTarget;
+  const hovered = shelf.contains(target) && Boolean(target.closest('.floating-archive, .archive-active, .archive-sequence'));
+  if (hovered !== shelfHovered) {
+   shelfHovered = hovered;
+   scheduleAutoBrowse();
+  }
+ }
+ shelf.addEventListener('pointerover', updateShelfHover);
+ shelf.addEventListener('pointerout', updateShelfHover);
+ shelf.addEventListener('focusin', scheduleAutoBrowse);
+ shelf.addEventListener('focusout', () => queueMicrotask(scheduleAutoBrowse));
+ document.addEventListener('visibilitychange', scheduleAutoBrowse);
+ motionPreference.addEventListener('change', event => {
+  if (event.matches) stopAutoBrowse();
+ });
+ new IntersectionObserver(([entry]) => {
+  shelfVisible = entry.intersectionRatio >= .5;
+  scheduleAutoBrowse();
+ }, {threshold:.5}).observe(shelfTrack);
+ function alignShelf() {
+  if (!shelfTrack.clientWidth) return;
+  shelfTrack.style.setProperty('--shelf-width', `${shelfTrack.clientWidth}px`);
+  selectShelfBook(requestedStop === null ? state.focus : bookAtStop(requestedStop), false);
+ }
+ new ResizeObserver(alignShelf).observe(shelfTrack);
+
+ shelf.hidden = false;
+ if (autoBrowse) $('#activeTitle').setAttribute('aria-live', 'off');
+ updateShelfSelection(startingIndex);
+ alignShelf();
+}
+
+function showScene(id) {
+ state.scene = id;
+ document.body.dataset.scene = id;
+ $$('.scene').forEach(el => {
+  const isCurrent = el.id === id;
+  el.hidden = !isCurrent;
+  el.classList.toggle('current', isCurrent);
+ });
+ scheduleAutoBrowse();
+}
 function exportLinks(b){return `<section class="edition-downloads" aria-label="Download editions"><h2>Downloads</h2>${b.editions.map(ed=>{const label=(LANGUAGE_NAMES[ed.language]||ed.language)+(ed.variant?` · ${ed.label}`:'');return `<div class="edition-download-row"><span>${esc(label)}</span><div>${Object.entries(ed.downloads).map(([ext,url])=>`<a href="${esc(url)}" download aria-label="Download ${esc(label)} ${ext.toUpperCase()}">${ext.toUpperCase()}</a>`).join('')}</div></div>`}).join('')}</section>`}
-function showDetail(i){state.book=i;const b=LIBRARY[i];$('#details').style.setProperty('--aura',b.glow);$('#detailCrown').innerHTML=emblem(b.glyph);$('#detailVolume').innerHTML=crystalBook(b,true);$('#detailCaption').textContent=b.tagline||'A world of wisdom';
+function showDetail(i){stopAutoBrowse();state.book=i;const b=LIBRARY[i];$('#details').style.setProperty('--aura',b.glow);$('#detailCrown').innerHTML=emblem(b.glyph);$('#detailVolume').innerHTML=crystalBook(b,true);$('#detailCaption').textContent=b.tagline||'A world of wisdom';
  const languages=b.editions.filter(ed=>!ed.variant).map(ed=>`<a href="${esc(ed.url)}" lang="en">${esc(LANGUAGE_NAMES[ed.language]||ed.language)}</a>`).join('');
  const special=b.editions.filter(ed=>ed.variant).map(ed=>`<a href="${esc(ed.url)}">${esc(ed.label)} · ${esc(ed.language.toUpperCase())}</a>`).join('');
  $('#detailText').innerHTML=`<div class="detail-eyebrow">PRESERVED FORM / VOLUME ${n2(i)}</div><h1>${esc(b.title)}</h1>${originalTitle(b,'detail-native')}<p class="detail-description">${esc(b.summary)}</p><div class="detail-facts"><span>${esc(b.author)}</span><span>${esc(b.tradition)}</span></div><a href="${esc(b.url)}" class="detail-open">READ BOOK</a>${exportLinks(b)}<div class="edition-links"><h2>Translations</h2>${languages}</div>${special?`<div class="edition-links"><h2>Special editions</h2>${special}</div>`:''}<div class="detail-toc-label">CONTENTS</div><div class="detail-toc">${b.chapters.map(ch=>`<a class="chapter-cell" href="${esc(b.url)}#${esc(ch.id)}"><span class="chapter-title">${esc(ch.title)}</span></a>`).join('')}</div>`;
  showScene('details');const hash='#book/'+b.id;if(location.hash!==hash)location.hash=hash;}
-function backArchive(){showScene('archive');setFocus(state.book);if(location.hash)location.hash='';}
-function restoreRoute(){const id=decodeURIComponent(location.hash.slice(1)).replace(/^book\//,'');const i=LIBRARY.findIndex(b=>b.id===id);if(i>=0){setFocus(i);showDetail(i)}else{showScene('archive')}}
+function backArchive() {
+ const fromDetails = state.scene === 'details';
+ showScene('archive');
+ $('#archive').scrollTo({top:0, behavior:'instant'});
+ if (fromDetails) {
+  selectShelfBook(state.book, false);
+  covers[state.book].focus({preventScroll:true});
+ }
+ if (location.hash) location.hash = '';
+}
+function restoreRoute() {
+ const id = decodeURIComponent(location.hash.slice(1)).replace(/^book\//, '');
+ const index = LIBRARY.findIndex(book => book.id === id);
+ if (index >= 0) {
+  showDetail(index);
+ } else if (state.scene === 'details') {
+  showScene('archive');
+  selectShelfBook(state.book, false);
+ }
+}
 $('#brandRoot').addEventListener('click',backArchive);$('#brandRoot').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();backArchive()}});
 $('#detailsReturn').addEventListener('click',backArchive);
 window.addEventListener('hashchange',restoreRoute);
-let resizeTimeout;window.addEventListener('resize',()=>{clearTimeout(resizeTimeout);resizeTimeout=setTimeout(()=>{if(state.scene==='archive')setFocus(state.focus);resizeParticles()},130)},{passive:true});
-document.addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(document.activeElement.tagName))return;if(e.key==='Escape'&&state.scene==='details'){backArchive();return}if(state.scene==='archive'){if(['ArrowDown','ArrowRight'].includes(e.key)){e.preventDefault();setFocus(state.focus+1)}if(['ArrowUp','ArrowLeft'].includes(e.key)){e.preventDefault();setFocus(state.focus-1)}}});
+let resizeTimeout;window.addEventListener('resize',()=>{clearTimeout(resizeTimeout);resizeTimeout=setTimeout(resizeParticles,130)},{passive:true});
+document.addEventListener('keydown', event => {
+ if (event.key === 'Escape' && state.scene === 'details') backArchive();
+});
 /* Search opens the same volume routes as browsing the archive. */
 const searchForm=$('#bookSearchForm'),searchInput=$('#bookSearch'),searchResults=$('#bookSearchResults');
 const searchable=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
